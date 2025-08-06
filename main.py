@@ -4,7 +4,7 @@ import threading
 from collections import deque, Counter
 from datetime import datetime, timezone, timedelta
 from flask import Flask, Response, request, jsonify
-import pandas as pd
+# import pandas as pd  <- REMOVED
 from pybit.unified_trading import WebSocket, HTTP
 
 # =============================================================================
@@ -1020,8 +1020,19 @@ def get_historical_data(symbol, timeframe, limit):
         with data_lock:
             ohlc_data.clear()
             if resp['retCode'] == 0 and resp['result']['list']:
-                df = pd.DataFrame(resp['result']['list'], columns=["start_time", "open", "high", "low", "close", "volume", "turnover"]).iloc[::-1]
-                data_list = [{"date": int(r['start_time']), "open": float(r['open']), "high": float(r['high']), "low": float(r['low']), "close": float(r['close'])} for i, r in df.iterrows()]
+                # The API returns data newest-first, so we reverse it to get chronological order.
+                # Each inner list has a fixed structure: [start_time, open, high, low, close, ...]
+                reversed_klines = resp['result']['list'][::-1]
+                data_list = [
+                    {
+                        "date": int(candle[0]),
+                        "open": float(candle[1]),
+                        "high": float(candle[2]),
+                        "low": float(candle[3]),
+                        "close": float(candle[4])
+                    }
+                    for candle in reversed_klines
+                ]
                 ohlc_data.extend(data_list)
                 print(f"Successfully loaded {len(ohlc_data)} historical candles.")
                 return True, ""
